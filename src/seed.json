@@ -41,6 +41,10 @@
     {
       "gallery": [],
       "linkLabel": "Открыть проект",
+      "cardTheme": "mint",
+      "cardColor": "#d8eddf",
+      "cardText": "#173d37",
+      "backgroundImage": "",
       "id": "baltic",
       "status": "published",
       "title": "Биосфера Балтики",
@@ -59,6 +63,10 @@
         }
       ],
       "linkLabel": "Открыть проект",
+      "cardTheme": "dark",
+      "cardColor": "#d8eddf",
+      "cardText": "#173d37",
+      "backgroundImage": "",
       "id": "ae1a0d76-3d96-407d-b086-6201a52e59a4",
       "status": "published",
       "title": "Стим для Гейба",
