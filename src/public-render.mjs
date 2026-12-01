@@ -16,7 +16,7 @@ export function renderContent(rawContent, template) {
   const servicesSection = sections.find(section => section.type === 'services');
   const anchors = new Set(['top', ...sections.map(section => section.id), ...(servicesSection ? services.map(service => 'service-' + service.id) : [])]);
   const validLink = url => url && (!url.startsWith('#') || anchors.has(url.slice(1)));
-  const cta = (url, label, className = 'button', svgArrow = false) => validLink(url) && label ? `<a class="${className}" href="${escape(url)}">${escape(label)} ${svgArrow ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>' : '<span aria-hidden="true">↗</span>'}</a>` : '';
+  const cta = (url, label, className = 'button', svgArrow = false, newTab = false) => validLink(url) && label ? `<a class="${className}" href="${escape(url)}"${newTab ? ' target="_blank" rel="noopener noreferrer"' : ''}>${escape(label)} ${svgArrow ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>' : '<span aria-hidden="true">↗</span>'}</a>` : '';
   const work = projects.map(project => `
     <button type="button" class="project-preview project-preview--${escape(project.cardTheme)}" data-project="${escape(project.id)}" data-open="case-${escape(project.id)}">
       ${project.cardTheme === 'image' && project.backgroundImage ? `<img class="project-background" src="${escape(project.backgroundImage)}" alt="" aria-hidden="true" loading="lazy">` : ''}
@@ -85,7 +85,7 @@ export function renderContent(rawContent, template) {
     CONTACT_DIALOG: `<dialog id="contact-dialog" aria-labelledby="form-title">
       <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
       <h2 id="form-title">${escape(settings.contactDialogTitle)}</h2>
-      ${cta(settings.contactUrl, settings.contactLinkLabel, 'telegram-card')}
+      ${cta(settings.contactUrl, settings.contactLinkLabel, 'telegram-card', false, true)}
       ${!settings.showRequestForm ? '' : `<p class="contact-divider">${escape(settings.requestIntro)}</p>
       <form class="fields" id="request-form">
         <label>${escape(settings.requestNameLabel)}<input name="name" autocomplete="name" required></label>
