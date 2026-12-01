@@ -32,8 +32,60 @@ document.querySelectorAll('.poster-footer a').forEach(link => {
     if (section) section.open = true;
   });
 });
+let pageLock;
+function lockPage() {
+  if (pageLock) return;
+  const body = document.body;
+  pageLock = { x: scrollX, y: scrollY, style: body.getAttribute('style') };
+  const scrollbar = innerWidth - document.documentElement.clientWidth;
+  const padding = parseFloat(getComputedStyle(body).paddingRight) || 0;
+  document.documentElement.classList.add('modal-open');
+  Object.assign(body.style, {
+    position: 'fixed', top: -pageLock.y + 'px', left: -pageLock.x + 'px',
+    width: '100%', overflow: 'hidden', paddingRight: padding + scrollbar + 'px'
+  });
+}
+function unlockPage() {
+  if (!pageLock || document.querySelector('dialog[open]')) return;
+  const saved = pageLock; pageLock = null;
+  if (saved.style === null) document.body.removeAttribute('style');
+  else document.body.setAttribute('style', saved.style);
+  document.documentElement.classList.remove('modal-open');
+  scrollTo({ left: saved.x, top: saved.y, behavior: 'instant' });
+}
+document.querySelectorAll('dialog').forEach(dialog => {
+  let backdropStart;
+  const outside = event => {
+    const rect = dialog.getBoundingClientRect();
+    return event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom;
+  };
+  dialog.addEventListener('pointerdown', event => {
+    backdropStart = event.isPrimary && event.button === 0 && event.target === dialog && outside(event)
+      ? { id: event.pointerId, x: event.clientX, y: event.clientY } : null;
+  });
+  dialog.addEventListener('pointercancel', () => { backdropStart = null; });
+  // Touch browsers do not always emit a click after tapping a dialog backdrop.
+  dialog.addEventListener('pointerup', event => {
+    if (event.pointerType !== 'touch') return;
+    const start = backdropStart; backdropStart = null;
+    if (start?.id === event.pointerId && event.target === dialog && outside(event)
+      && Math.hypot(event.clientX - start.x, event.clientY - start.y) < 10) dialog.close();
+  });
+  dialog.addEventListener('click', event => {
+    const dismiss = backdropStart && event.target === dialog && outside(event);
+    backdropStart = null;
+    if (dismiss) dialog.close();
+  });
+  dialog.addEventListener('close', unlockPage);
+});
 document.querySelectorAll('[data-open]').forEach(button => {
-  button.addEventListener('click', () => document.getElementById(button.dataset.open).showModal());
+  button.addEventListener('click', () => {
+    const dialog = document.getElementById(button.dataset.open);
+    if (!dialog || dialog.open) return;
+    lockPage();
+    try { dialog.showModal(); dialog.scrollTop = 0; }
+    catch (error) { unlockPage(); throw error; }
+  });
 });
 const requestForm = document.getElementById('request-form');
 if (requestForm) requestForm.addEventListener('submit', async event => {

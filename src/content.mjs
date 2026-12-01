@@ -46,6 +46,6 @@ export function imagePaths(content) {
 
 export function themeCss(settings, projects = []) {
   const color = (value, fallback) => /^#[a-fA-F0-9]{6}$/.test(value) ? value : fallback;
-  const cards = projects.filter(project => ['custom', 'image'].includes(project.cardTheme) && /^[a-zA-Z0-9-]+$/.test(project.id)).map(project => `.project-preview[data-project="${project.id}"] { --project-background: ${color(project.cardColor, '#d8eddf')}; --project-text: ${color(project.cardText, project.cardTheme === 'image' ? '#ffffff' : '#173d37')}; }`).join('\n');
+  const cards = projects.filter(project => ['custom', 'image'].includes(project.cardTheme) && /^[a-zA-Z0-9-]+$/.test(project.id)).map(project => `.project-preview[data-project="${project.id}"], .case-dialog[data-project="${project.id}"] { --project-background: ${color(project.cardColor, '#d8eddf')}; --project-text: ${color(project.cardText, project.cardTheme === 'image' ? '#ffffff' : '#173d37')}; }`).join('\n');
   return `:root { --blue: ${color(settings.accent, defaultSettings.accent)}; --paper: ${color(settings.paper, defaultSettings.paper)}; --poster-paper: ${color(settings.paper, defaultSettings.paper)}; }\n${cards}\n`;
 }

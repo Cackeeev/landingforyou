@@ -16,7 +16,7 @@ export function renderContent(rawContent, template) {
   const servicesSection = sections.find(section => section.type === 'services');
   const anchors = new Set(['top', ...sections.map(section => section.id), ...(servicesSection ? services.map(service => 'service-' + service.id) : [])]);
   const validLink = url => url && (!url.startsWith('#') || anchors.has(url.slice(1)));
-  const cta = (url, label, className = 'button') => validLink(url) && label ? `<a class="${className}" href="${escape(url)}">${escape(label)} <span aria-hidden="true">↗</span></a>` : '';
+  const cta = (url, label, className = 'button', svgArrow = false) => validLink(url) && label ? `<a class="${className}" href="${escape(url)}">${escape(label)} ${svgArrow ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M5 5h14v14"/></svg>' : '<span aria-hidden="true">↗</span>'}</a>` : '';
   const work = projects.map(project => `
     <button type="button" class="project-preview project-preview--${escape(project.cardTheme)}" data-project="${escape(project.id)}" data-open="case-${escape(project.id)}">
       ${project.cardTheme === 'image' && project.backgroundImage ? `<img class="project-background" src="${escape(project.backgroundImage)}" alt="" aria-hidden="true" loading="lazy">` : ''}
@@ -24,15 +24,22 @@ export function renderContent(rawContent, template) {
       <span class="project-label"><span><small>${escape(project.category)}</small><span class="project-name">${escape(project.title)}</span></span><span class="circle-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M5 5h14v14"/></svg></span></span>
     </button>`).join('');
   const cases = !workSection ? '' : projects.map(project => `
-    <dialog id="case-${escape(project.id)}" aria-labelledby="title-${escape(project.id)}">
-      <form method="dialog"><button class="close" aria-label="Закрыть">×</button></form>
-      <h2 id="title-${escape(project.id)}">${escape(project.title)}</h2>
-      <img src="${escape(project.image)}" alt="${escape(project.title)}">
-      <h3>Задача</h3>${paragraphs(project.task)}
-      <h3>Результат</h3>${paragraphs(project.description)}
-      ${project.technologies ? `<p class="case-tech">${escape(project.technologies)}</p>` : ''}
-      ${gallery(project.gallery)}
-      ${cta(project.url, project.linkLabel)}
+    <dialog class="case-dialog case-dialog--${escape(project.cardTheme)}" data-project="${escape(project.id)}" id="case-${escape(project.id)}" aria-labelledby="title-${escape(project.id)}">
+      <header class="case-topbar"><span>О проекте</span><form method="dialog"><button class="case-close" aria-label="Закрыть" autofocus><span>Закрыть</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button></form></header>
+      <div class="case-main">
+        ${project.category ? `<p class="case-category">${escape(project.category)}</p>` : ''}
+        <h2 id="title-${escape(project.id)}">${escape(project.title)}</h2>
+        <div class="case-intro">
+          <div class="case-cover"><img src="${escape(project.image)}" alt="${escape(project.title)}"></div>
+          <div class="case-details">
+            ${project.task ? `<section class="case-section"><h3>Задача</h3>${paragraphs(project.task)}</section>` : ''}
+            ${project.description ? `<section class="case-section"><h3>Результат</h3>${paragraphs(project.description)}</section>` : ''}
+            ${project.technologies ? `<section class="case-section"><h3>Технологии</h3><ul class="case-tech">${project.technologies.split(/[,;\n]+/).map(item => item.trim()).filter(Boolean).map(item => `<li>${escape(item)}</li>`).join('')}</ul></section>` : ''}
+            ${cta(project.url, project.linkLabel, 'button case-link', true)}
+          </div>
+        </div>
+        ${project.gallery.length ? `<section class="case-gallery"><h3>Галерея проекта</h3>${gallery(project.gallery)}</section>` : ''}
+      </div>
     </dialog>`).join('');
   function sectionHtml(section) {
     const id = escape(section.id);

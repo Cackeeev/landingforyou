@@ -87,6 +87,7 @@ test('project themes and background photos render, validate and remain independe
   assert.match(html, /project-preview--dark" data-project="baltic"/);
   assert.match(html, /class="project-background"/);
   assert.match(themeCss(valid.settings, valid.projects), /data-project="photo-project".*--project-text: #ffffff/);
+  assert.match(themeCss(valid.settings, valid.projects), /\.case-dialog\[data-project="photo-project"\]/);
   valid.projects[1].cardText = 'red;display:none';
   assert.throws(() => validateContent(valid));
   valid.projects[1].cardText = '#ffffff'; valid.projects[1].backgroundImage = '';
