@@ -72,7 +72,7 @@ export function renderContent(rawContent, template) {
     POSTER_CLASS: settings.showStickers ? '' : 'no-stickers',
     WORDMARK: `<a class="wordmark${settings.logo === '/assets/wordmark.webp' ? '' : ' custom-logo'}" href="#top" aria-label="${escape(settings.brandName)}">${settings.logo ? `<img src="${escape(settings.logo)}" alt="" width="1602" height="982">` : escape(settings.brandName)}</a>`,
     NAVIGATION: content.navigation.filter(item => item.status === 'published' && validLink(item.url)).map(item => `<a href="${escape(item.url)}">${escape(item.label)}</a>`).join(''),
-    CONTACT_BUTTON: validLink(settings.contactUrl) ? `<a class="button contact-link" href="${escape(settings.contactUrl)}"><span class="contact-dot" aria-hidden="true"></span> ${escape(settings.contactLabel)}</a>` : '',
+    CONTACT_BUTTON: validLink(settings.contactUrl) ? `<a class="button contact-link" href="${escape(settings.contactUrl)}" target="_blank" rel="noopener noreferrer"><span class="contact-dot" aria-hidden="true"></span> ${escape(settings.contactLabel)}</a>` : '',
     INTRO: escape(settings.intro), SUBTITLE: escape(settings.subtitle),
     HEADLINE: escape(settings.headline), HEADLINE2: escape(settings.headline2), HEADLINE3: escape(settings.headline3),
     HERO_CTA: cta(settings.heroCtaUrl, settings.heroCtaLabel, 'poster-cta', true),
