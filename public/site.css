@@ -1,4 +1,10 @@
-
+    @font-face {
+      font-family: "Unbounded";
+      font-style: normal;
+      font-weight: 600;
+      font-display: swap;
+      src: url("assets/fonts/unbounded-600.woff") format("woff");
+    }
     :root {
       color-scheme: light;
       --paper: #f4f4f4;
@@ -8,6 +14,7 @@
       --panel-margin: 14px;
       --sans: Inter, Arial, sans-serif;
       --display: Inter, "Arial Black", Arial, sans-serif;
+      --ui-font: "Unbounded", Arial, sans-serif;
     }
 
     *, *::before, *::after { box-sizing: border-box; }
@@ -197,7 +204,8 @@
       gap: 15px;
       padding: 0 12px;
       background: white;
-      font: 800 13px/1 var(--condensed);
+      font: 600 13px/1.35 var(--ui-font);
+      letter-spacing: .015em;
       text-transform: uppercase;
     }
     .poster .navigation a { display: grid; align-items: center; min-height: 44px; }
@@ -208,7 +216,8 @@
       border: 0;
       border-radius: 0;
       background: white;
-      font: 800 13px/1 var(--condensed);
+      font: 600 13px/1.35 var(--ui-font);
+      letter-spacing: .015em;
       text-transform: uppercase;
     }
     .poster .contact-link:hover { background: var(--ink); color: white; }
@@ -247,10 +256,17 @@
       gap: 8px;
       margin-top: 12px;
       background: linear-gradient(var(--blue), var(--blue)) left calc(100% - 3px) / calc(100% - 30px) 3px no-repeat;
-      font: 700 clamp(18px, 1.65vw, 26px)/1 var(--editorial);
+      max-width: 100%;
+      font: 600 clamp(17px, 1.65vw, 26px)/1.35 var(--ui-font);
+      letter-spacing: -.025em;
     }
     .poster-cta:hover { color: var(--blue); }
-    .poster-cta span { display: grid; width: 22px; height: 22px; place-items: center; background: var(--blue); color: white; font: 16px/1 var(--sans); }
+    .poster-cta svg { box-sizing: content-box; width: 14px; height: 14px; padding: 4px; flex: none; background: var(--blue); color: white; }
+
+    @media (min-width: 761px) and (max-width: 1100px) {
+      .poster .header { grid-template-columns: 1fr auto; row-gap: 8px; }
+      .poster .navigation { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+    }
 
 
     .poster-footer {
@@ -394,7 +410,9 @@
     @media (max-width: 760px) {
       :root { --panel-margin: 7px; }
       .poster { margin: var(--panel-margin); padding: clamp(72px, 14.5vw, 115px) clamp(11px, 3.9vw, 30px) clamp(49px, 9vw, 70px); border-radius: 15px; }
-      .poster .header { min-height: auto; grid-template-columns: 1fr auto; row-gap: 4px; padding: 7px 10px 0; }
+      .poster .header { min-height: auto; grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; padding: 7px 10px 0; }
+      .poster .navigation, .poster .contact-link { font-size: 12px; }
+      .poster .contact-link { white-space: nowrap; }
       .poster .header .wordmark, .poster .header .button { margin: 0; }
       .poster .navigation { grid-column: 1 / -1; justify-self: center; gap: 17px; }
       .poster .wordmark { width: clamp(127px, 40vw, 190px); }

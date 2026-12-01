@@ -75,7 +75,7 @@ export function renderContent(rawContent, template) {
     CONTACT_BUTTON: validLink(settings.contactUrl) ? `<a class="button contact-link" href="${escape(settings.contactUrl)}"><span class="contact-dot" aria-hidden="true"></span> ${escape(settings.contactLabel)}</a>` : '',
     INTRO: escape(settings.intro), SUBTITLE: escape(settings.subtitle),
     HEADLINE: escape(settings.headline), HEADLINE2: escape(settings.headline2), HEADLINE3: escape(settings.headline3),
-    HERO_CTA: cta(settings.heroCtaUrl, settings.heroCtaLabel, 'poster-cta'),
+    HERO_CTA: cta(settings.heroCtaUrl, settings.heroCtaLabel, 'poster-cta', true),
     WORK_URL: workSection ? '#' + escape(workSection.id) : '#top',
     WORK_SCROLL_LABEL: workSection ? escape('Прокрутить: ' + workSection.title) : '',
     SECTIONS: sections.map(sectionHtml).join('\n'),
