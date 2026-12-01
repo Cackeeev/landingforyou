@@ -13,6 +13,8 @@ const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 4173);
 const digest = token => createHash('sha256').update(token).digest('hex');
 const publicFiles = new Map([
+  ['/assets/fonts/unbounded-600.woff', ['public/assets/fonts/unbounded-600.woff', 'font/woff']],
+  ['/assets/fonts/Unbounded-OFL.txt', ['public/assets/fonts/Unbounded-OFL.txt', 'text/plain']],
   ['/favicon.ico', ['public/assets/favicon.ico', 'image/x-icon']],
   ['/assets/favicon.svg', ['public/assets/favicon.svg', 'image/svg+xml']],
   ['/assets/favicon-32.png', ['public/assets/favicon-32.png', 'image/png']],
