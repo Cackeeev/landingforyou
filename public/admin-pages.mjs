@@ -1,10 +1,13 @@
-import { normalizeContent, imagePaths, themeCss } from './shared/content.mjs';
+import { normalizeContent, imagePaths, themeCss, projectThemes } from './shared/content.mjs';
 import { validateContent } from './shared/validate.mjs';
 import { publishedContent, canonical } from './shared/publication.mjs';
+import { applyPublication } from './shared/publication-merge.mjs';
 import { renderContent } from './shared/public-render.mjs';
-import { encode, decode, passwordKey, importKey, exportKey, encrypt, decrypt, gitBlobSha } from './admin-crypto.mjs';
+import { decode, passwordKey, importKey, exportKey, encrypt, decrypt } from './admin-crypto.mjs';
 import { zip } from './admin-zip.mjs';
 import { requestJson } from './admin-request.mjs';
+import { publishToGitHub } from './admin-publish.mjs';
+import { tokenControls } from './admin-token-vault.mjs';
 
 const base = new URL('../', import.meta.url);
 const loginUrl = new URL('./', import.meta.url).href;
@@ -18,6 +21,7 @@ let queue = Promise.resolve();
 const mediaUrls = new Map();
 let currentState, editorContent, editorBusy = false, publishing = false, monitoring = '';
 let publicationProgress = '';
+let credentials;
 
 function record() {
   return new Promise((resolve, reject) => {
@@ -44,12 +48,13 @@ async function state() {
   if (!stateKey) fail(401, 'Войдите в редактор.');
   const stored = await record();
   if (!stored) {
-    const value = { content: { ...normalizeContent(seed.content), revision: 1 }, media: [], baselineSeedSha: manifest.seedSha };
+    const value = { content: { ...normalizeContent(seed.content), revision: 1 }, media: [], baselineSeedSha: manifest.seedSha, baselineContent: publishedContent(manifest.content) };
     currentState = value; refreshPublicationUi(); return { stored, value };
   }
   if (stored.salt !== stateSalt) fail(401, 'Откройте редактор заново.');
   const value = await decrypt(stored, stateKey);
   value.content = normalizeContent(value.content);
+  value.baselineContent ||= value.lastSubmittedContent || (value.baselineSeedSha === manifest.seedSha ? publishedContent(manifest.content) : undefined);
   value.media.forEach(mediaUrl); currentState = value; refreshPublicationUi();
   return { stored, value };
 }
@@ -109,6 +114,7 @@ async function api(path, options = {}) {
     if (path === '/api/login' && method === 'POST') return response(await login(body));
     if (!stateKey) fail(401, 'Войдите в редактор.');
     if (path === '/api/logout') {
+      credentials?.lock();
       stateKey = null; sessionStorage.removeItem(sessionName);
       for (const url of mediaUrls.values()) URL.revokeObjectURL(url); mediaUrls.clear();
       return response({ ok: true });
@@ -164,7 +170,7 @@ function needsPublication() {
   if (!currentState || !editorContent) return false;
   try {
     const candidate = publication({ ...currentState, content: editorContent }, false).content;
-    const baseline = publishedContent(currentState.lastSubmittedContent || manifest.content);
+    const baseline = publishedContent(currentState.baselineContent || currentState.lastSubmittedContent || manifest.content);
     return canonical(candidate) !== canonical(baseline);
   } catch { return true; }
 }
@@ -178,6 +184,7 @@ function refreshPublicationUi() {
   const failed = pending?.status === 'failed';
   button.disabled = publishing || editorBusy || (!changed && !failed);
   button.setAttribute('aria-busy', String(publishing));
+  credentials?.setBusy(publishing);
   document.getElementById('github-cancel').disabled = !publishing;
   button.textContent = publishing ? 'Отправляем изменения…' : failed ? 'Повторить публикацию' : 'Опубликовать в GitHub';
   status.classList.toggle('error', failed);
@@ -232,35 +239,6 @@ async function monitorDeployment(pending) {
   }
   if (stillCurrent()) await finish('unknown');
 }
-async function publish(files, token, baseline, signal, progress) {
-  const root = 'https://api.github.com/repos/' + manifest.repository;
-  async function github(path, method = 'GET', body) {
-    const result = await requestJson(root + path, { method, signal, headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', 'X-GitHub-Api-Version': '2022-11-28' }, ...(body ? { body: JSON.stringify(body) } : {}) }, { timeoutMs: path === '/git/blobs' ? 90000 : 30000 });
-    const data = result.data;
-    if (!result.ok) throw new Error(result.status === 401 ? 'Проверьте токен GitHub.' : result.status === 403 ? 'Токену нужен доступ Contents: Read and write к этому репозиторию.' : 'GitHub не принял изменение. Возможно, репозиторий обновился; черновик сохранён.');
-    return data;
-  }
-  progress('Проверяем соединение и версию сайта в GitHub…');
-  const ref = await github('/git/ref/heads/' + manifest.branch);
-  const current = await github('/contents/src/seed.json?ref=' + ref.object.sha);
-  const seedSha = await gitBlobSha(files.find(file => file.path === 'src/seed.json').data);
-  // A lost PATCH response must not turn a successful publication into a conflict.
-  if (current.sha !== baseline && current.sha === seedSha) return { seedSha, commitSha: ref.object.sha };
-  if (current.sha !== baseline) throw new Error('Контент в GitHub уже изменился. Скачайте свой черновик архивом перед обновлением редактора.');
-  const commit = await github('/git/commits/' + ref.object.sha);
-  const tree = [];
-  for (const [index, file] of files.entries()) {
-    progress('Загружаем файлы в GitHub: ' + (index + 1) + ' из ' + files.length + '…');
-    const blob = await github('/git/blobs', 'POST', { encoding: 'base64', content: encode(file.data) });
-    tree.push({ path: file.path, mode: '100644', type: 'blob', sha: blob.sha });
-  }
-  progress('Сохраняем новую версию сайта в GitHub…');
-  const nextTree = await github('/git/trees', 'POST', { base_tree: commit.tree.sha, tree });
-  const next = await github('/git/commits', 'POST', { message: 'Update website content from Pages editor', tree: nextTree.sha, parents: [ref.object.sha] });
-  progress('Отправляем версию на публикацию…');
-  await github('/git/refs/heads/' + manifest.branch, 'PATCH', { sha: next.sha, force: false });
-  return { seedSha: tree.find(item => item.path === 'src/seed.json').sha, commitSha: next.sha };
-}
 function bindActions() {
   const status = document.getElementById('pages-status');
   const download = document.getElementById('pages-download');
@@ -268,9 +246,57 @@ function bindActions() {
   const dialog = document.getElementById('github-dialog');
   const form = document.getElementById('github-form');
   const error = document.getElementById('github-status');
+  credentials = tokenControls(database, { origin: location.origin, path: base.pathname, repository: manifest.repository, username: manifest.username }, form);
+  let resolution;
   let submission;
   document.getElementById('github-cancel').addEventListener('click', () => submission?.abort());
-  dialog.addEventListener('close', () => submission?.abort());
+  dialog.addEventListener('close', () => { submission?.abort(); credentials.close(); });
+  const conflictsBox = document.getElementById('github-conflicts');
+  const fieldNames = { title: 'название', label: 'подпись', description: 'описание', task: 'задача', body: 'текст', url: 'ссылка', contactUrl: 'ссылка для связи', image: 'изображение', backgroundImage: 'фоновое изображение', gallery: 'галерея', steps: 'этапы', cardTheme: 'оформление плитки', cardColor: 'цвет плитки', cardText: 'цвет текста', category: 'подпись на карточке', technologies: 'технологии', linkLabel: 'текст кнопки' };
+  Object.assign(fieldNames, { siteTitle: 'заголовок вкладки', brandName: 'название сайта', logo: 'логотип', accent: 'акцентный цвет', paper: 'цвет фона', showStickers: 'стикеры', heroCtaLabel: 'текст кнопки первого экрана', heroCtaUrl: 'ссылка первого экрана', contactLabel: 'подпись кнопки связи', contactLinkLabel: 'текст ссылки в попапе', contactDialogTitle: 'заголовок попапа связи', contactActionLabel: 'кнопка блока контактов', contactMode: 'действие кнопки связи', showRequestForm: 'форма заявки', requestIntro: 'текст перед формой', requestNameLabel: 'поле имени', requestContactLabel: 'поле контакта', requestTaskLabel: 'поле задачи', requestSubmitLabel: 'кнопка заявки', footerText: 'текст футера', adminLabel: 'кнопка админки', intro: 'вводный текст', subtitle: 'подзаголовок', headline: 'заголовок первого экрана', headline2: 'вторая строка заголовка', headline3: 'третья строка заголовка', telegram: 'имя в Telegram', about: 'текст обо мне', nav: 'короткое название', type: 'тип блока', images: 'изображения' });
+  const collectionNames = { projects: 'Проекты', services: 'Услуги', sections: 'Блоки', navigation: 'Меню', settings: 'Настройки' };
+  function showConflicts(result) {
+    const previous = resolution?.remoteSha === result.remoteSha && resolution.localKey === result.localKey ? resolution.choices : {};
+    resolution = { remoteSha: result.remoteSha, localKey: result.localKey, choices: previous };
+    conflictsBox.replaceChildren(); conflictsBox.hidden = false;
+    const intro = document.createElement('p'); intro.textContent = 'Одни и те же данные изменены в двух версиях. Выберите нужное значение в каждом месте. Остальные правки объединятся автоматически.'; conflictsBox.append(intro);
+    const rowName = (collection, id) => [...(result.local[collection] || []), ...(result.remote[collection] || [])].find(row => row.id === id)?.title || [...(result.local[collection] || []), ...(result.remote[collection] || [])].find(row => row.id === id)?.label || collectionNames[collection];
+    function valueText(value, collection, kind, field) {
+      if (value === undefined) return 'Удалено из опубликованной версии';
+      if (kind === 'order') return value.map(id => rowName(collection, id)).join(' → ');
+      if (Array.isArray(value)) return value.map((item, index) => typeof item === 'string' ? item : item.alt || 'Изображение ' + (index + 1)).join('\n');
+      if (value && typeof value === 'object') return ['title', 'label', 'description', 'task', 'body', 'url'].filter(key => value[key]).map(key => value[key]).join('\n\n');
+      if (typeof value === 'boolean') return value ? 'Включено' : 'Выключено';
+      if (field === 'cardTheme') return projectThemes[value] || value;
+      if (field === 'contactMode') return value === 'link' ? 'Ссылка' : 'Попап';
+      return String(value);
+    }
+    function previewImage(path, option) {
+      if (typeof path !== 'string' || !/^\/(assets\/[a-zA-Z0-9._-]+|media\/[a-f0-9-]+)$/.test(path)) return;
+      const upload = currentState.media.find(item => path.startsWith('/assets/image-' + item.id + '.') || path === '/media/' + item.id);
+      const image = document.createElement('img'); image.alt = 'Изображение этой версии'; image.src = upload ? mediaUrl(upload) : new URL(path.slice(1), base).href; option.append(image);
+    }
+    result.conflicts.forEach((conflict, index) => {
+      const [, collection, id, field] = conflict.path.split('/');
+      const box = document.createElement('fieldset'); box.className = 'publication-conflict';
+      const legend = document.createElement('legend');
+      legend.textContent = conflict.kind === 'order' ? collectionNames[collection] + ': порядок' : collection === 'settings' ? 'Настройки: ' + (fieldNames[id] || id) : rowName(collection, id) + (field ? ': ' + (fieldNames[field] || field) : ': материал'); box.append(legend);
+      for (const [choice, label] of [['local', 'Мой черновик'], ['remote', 'Версия в GitHub']]) {
+        const option = document.createElement('label');
+        const radio = document.createElement('input'); radio.type = 'radio'; radio.name = 'merge-' + index; radio.value = choice; radio.required = true; radio.dataset.path = conflict.path;
+        const title = document.createElement('strong'); title.textContent = label;
+        const value = conflict[choice];
+        const text = document.createElement('span'); text.textContent = valueText(value, collection, conflict.kind, collection === 'settings' ? id : field);
+        option.append(radio, title, text);
+        if (['image', 'backgroundImage', 'logo'].includes(field || id)) previewImage(value, option);
+        if (Array.isArray(value) && conflict.kind !== 'order') value.forEach(item => { if (item?.image) previewImage(item.image, option); });
+        if (value?.image) previewImage(value.image, option);
+        box.append(option);
+      }
+      conflictsBox.append(box);
+    });
+    conflictsBox.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
   async function savedFiles() {
     if (!window.pagesAdmin.saveBeforeExport) throw new Error('Подождите загрузки редактора.');
     await window.pagesAdmin.saveBeforeExport();
@@ -291,7 +317,8 @@ function bindActions() {
       await window.pagesAdmin.saveBeforeExport();
       refreshPublicationUi();
       if (publishButton.disabled) return;
-      error.textContent = ''; dialog.showModal();
+      resolution = null; conflictsBox.hidden = true; conflictsBox.replaceChildren();
+      await credentials.open(); error.textContent = ''; dialog.showModal();
     } catch (failure) { status.textContent = failure.message; window.pagesAdmin.onPublicationChange?.(); }
   };
   publishButton.addEventListener('click', () => { if (!publishButton.disabled) void window.pagesAdmin.requestPublication(); });
@@ -302,15 +329,25 @@ function bindActions() {
       error.textContent = 'Отправляем обновление…';
       const { value, content, files } = await savedFiles();
       if (!needsPublication() && value.pendingDeployment?.status !== 'failed') { dialog.close(); return; }
-      const result = await publish(files, form.elements.token.value.trim(), value.baselineSeedSha, submission.signal, text => { publicationProgress = text; error.textContent = text; refreshPublicationUi(); });
-      await mutate(current => { current.baselineSeedSha = result.seedSha; current.lastSubmittedContent = content; current.pendingDeployment = { ...result, status: 'building', submittedAt: Date.now() }; });
+      const secret = await credentials.acquire();
+      if (resolution) for (const radio of conflictsBox.querySelectorAll('input:checked')) resolution.choices[radio.dataset.path] = radio.value;
+      const result = await publishToGitHub({ repository: manifest.repository, branch: manifest.branch, files, content, baselineSha: value.baselineSeedSha, baselineContent: value.baselineContent, token: secret.token, signal: submission.signal, authenticated: secret.authenticated, resolution, retry: value.pendingDeployment?.status === 'failed', progress: text => { publicationProgress = text; error.textContent = text; refreshPublicationUi(); } });
+      if (result.conflicts) { showConflicts(result); error.textContent = 'Выберите значения и нажмите «Отправить обновление» ещё раз. Токен повторно вводить не нужно.'; return; }
+      const saved = await mutate(current => {
+        if (current.content.revision === value.content.revision) current.content = { ...applyPublication(current.content, content, result.content, current.media), revision: current.content.revision + 1 };
+        current.baselineSeedSha = result.seedSha; current.baselineContent = result.content; current.lastSubmittedContent = result.content;
+        current.pendingDeployment = { seedSha: result.seedSha, commitSha: result.commitSha, status: 'building', submittedAt: Date.now() };
+        return { ...current.content, csrf: 'local-draft' };
+      });
+      window.pagesAdmin.receiveContent?.(saved);
       dialog.close();
-    } catch (failure) { error.textContent = failure.message; }
-    finally { form.elements.token.value = ''; submit.disabled = false; publishing = false; submission = null; publicationProgress = ''; refreshPublicationUi(); }
+    } catch (failure) { if (failure.status === 401) credentials.lock(); error.textContent = failure.message; }
+    finally { publishing = false; submission = null; publicationProgress = ''; refreshPublicationUi(); }
   });
 }
 
 try {
+  if (window.top !== window.self) throw new Error('Откройте редактор в отдельной вкладке браузера.');
   if (!crypto.subtle) throw new Error('Редактору нужен HTTPS или localhost.');
   const result = await fetch(new URL('bootstrap.json', import.meta.url), { cache: 'no-store' });
   if (!result.ok) throw new Error('Не удалось загрузить настройки редактора.');
@@ -332,11 +369,11 @@ try {
   if (editorPage && !stateKey) location.replace(loginUrl);
   else {
     if (editorPage) {
-      template = await (await fetch(new URL('site-template.html', import.meta.url))).text();
+      template = await (await fetch(new URL('site-template.html' + new URL(import.meta.url).search, import.meta.url))).text();
     }
     window.pagesAdmin = { getPublicationState: () => ({ sending: publishing, needsPublish: needsPublication() || currentState?.pendingDeployment?.status === 'failed', pending: currentState?.pendingDeployment?.status }), onEditorChange: (content, flags) => { editorContent = content; editorBusy = flags.busy || flags.uploads > 0; refreshPublicationUi(); }, fetch: api, loginUrl, editorUrl, imageUrl: path => path.startsWith('/media/') ? mediaUrls.get(path.slice(7)) || '' : path.startsWith('/assets/') ? base.pathname + path.slice(1) : path };
     if (editorPage) bindActions();
-    const script = document.createElement('script'); script.src = new URL('../admin.js', import.meta.url); script.onload = () => { const button = document.querySelector('#login-form button'); if (button) button.disabled = false; }; document.head.append(script);
+    const script = document.createElement('script'); script.src = new URL('../admin.js' + new URL(import.meta.url).search, import.meta.url); script.onload = () => { const button = document.querySelector('#login-form button'); if (button) button.disabled = false; }; document.head.append(script);
   }
 } catch (error) {
   const node = document.getElementById('login-status') || document.getElementById('save-status');

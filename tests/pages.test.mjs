@@ -28,12 +28,16 @@ test('Pages retains the footer admin entry and redirects only to a configured HT
       const admin = readFileSync(resolve(directory, 'dist/admin/index.html'), 'utf8');
       assert.ok(home.includes(`href="${base}admin/">Войти в админку`));
       assert.match(admin, /id="login-form"/);
-      assert.ok(admin.includes(`href="${base}admin.css"`));
+      assert.ok(admin.includes(`href="${base}admin.css?v=`));
       assert.ok(admin.includes(`href="${base}">Вернуться на сайт`));
       assert.doesNotMatch(admin, /http-equiv="refresh"|{{|test-pages-password/);
       assert.ok(existsSync(resolve(directory, 'dist/admin.css')));
       assert.ok(existsSync(resolve(directory, 'dist/admin.js')));
       assert.ok(existsSync(resolve(directory, 'dist/admin/admin-request.mjs')));
+      assert.ok(existsSync(resolve(directory, 'dist/admin/admin-token-vault.mjs')));
+      assert.match(admin, /Content-Security-Policy/);
+      assert.match(admin, /admin-pages\.mjs\?v=[a-f0-9]{16}/);
+      assert.match(readFileSync(resolve(directory, 'dist/admin/admin-pages.mjs'), 'utf8'), /publication-merge\.mjs\?v=[a-f0-9]{16}/);
       assert.ok(existsSync(resolve(directory, 'dist/admin/editor.html')));
       assert.match(readFileSync(resolve(directory, 'dist/admin/editor.html'), 'utf8'), /Опубликовать в GitHub/);
       const bootstrap = JSON.parse(readFileSync(resolve(directory, 'dist/admin/bootstrap.json'), 'utf8'));

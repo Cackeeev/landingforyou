@@ -118,3 +118,14 @@ textarea { resize: vertical; }
 .pages-notice [hidden] { display: none; }
 .pages-notice .error { color: #a42032; }
 .pages-notice a { text-decoration: underline; }
+.github-dialog { max-height: calc(100dvh - 24px); overflow: auto; overscroll-behavior: contain; }
+.github-dialog [hidden] { display: none; }
+.github-dialog > form:first-child { position: sticky; top: -24px; z-index: 1; padding-block: 8px; background: white; }
+.github-dialog .fields { margin-top: 12px; }
+.publication-conflict { min-width: 0; margin: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; }
+.publication-conflict legend { padding-inline: 5px; font-weight: 650; overflow-wrap: anywhere; }
+.publication-conflict label { grid-template-columns: 20px minmax(0, 1fr); margin-top: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 9px; }
+.publication-conflict label:has(input:checked) { border-color: var(--blue); background: #e8ebff; }
+.publication-conflict input[type=radio] { width: 18px; height: 18px; min-height: 18px; padding: 0; margin: 2px 0 0; }
+.publication-conflict label > span { grid-column: 2; white-space: pre-wrap; font-weight: 400; overflow-wrap: anywhere; max-height: 220px; overflow: auto; }
+.publication-conflict label > img { grid-column: 2; max-width: 100%; max-height: 160px; object-fit: contain; }
