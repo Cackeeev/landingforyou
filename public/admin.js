@@ -394,6 +394,11 @@ async function initializeAdmin() {
     } catch (error) { message(error.message, true); }
   });
   if (window.pagesAdmin) {
+    window.pagesAdmin.receiveContent = next => {
+      if (busy || dirty || uploads) { content.revision = next.revision; return; }
+      content = structuredClone(next); savedContent = structuredClone(next);
+      message('Черновик синхронизирован с GitHub. Проверяем размещение сайта.'); render();
+    };
     window.pagesAdmin.onPublicationChange = () => syncButtons(false);
     window.pagesAdmin.saveBeforeExport = async () => {
       if (dirty) await save();

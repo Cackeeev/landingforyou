@@ -55,16 +55,23 @@ if (adminUrl) {
   const assets = readdirSync(resolve(root, 'public/assets')).filter(name => /^[a-zA-Z0-9._-]+\.(png|jpe?g|webp)$/.test(name) && !/^(favicon|apple-touch-icon)/.test(name))
     .map(name => ({ name: names[name] || name, url: '/assets/' + name }));
   writeFileSync(resolve(output, 'admin/bootstrap.json'), JSON.stringify({ ...authentication, content, seedSha, repository: process.env.GITHUB_REPOSITORY || 'Cackeeev/landingforyou', branch: 'main', assets }));
+  const shared = ['content.mjs', 'validate.mjs', 'public-render.mjs', 'publication.mjs', 'publication-merge.mjs'];
+  const modules = ['admin-pages.mjs', 'admin-crypto.mjs', 'admin-zip.mjs', 'admin-request.mjs', 'admin-publish.mjs', 'admin-token-vault.mjs'];
+  const version = createHash('sha256').update(seedSha);
+  for (const file of [...shared.map(file => 'src/' + file), ...modules.map(file => 'public/' + file), 'public/admin.js', 'public/admin.css', 'templates/github-publish.html']) version.update(readFileSync(resolve(root, file)));
+  const stamp = version.digest('hex').slice(0, 16);
+  const versionModule = source => source.replace(/(from\s+['"])(\.[^'"]+\.mjs)(['"])/g, '$1$2?v=' + stamp + '$3');
   mkdirSync(resolve(output, 'admin/shared'), { recursive: true });
-  for (const file of ['content.mjs', 'validate.mjs', 'public-render.mjs', 'publication.mjs']) cpSync(resolve(root, 'src', file), resolve(output, 'admin/shared', file));
-  for (const file of ['admin-pages.mjs', 'admin-crypto.mjs', 'admin-zip.mjs', 'admin-request.mjs']) cpSync(resolve(root, 'public', file), resolve(output, 'admin', file));
+  for (const file of shared) writeFileSync(resolve(output, 'admin/shared', file), versionModule(readFileSync(resolve(root, 'src', file), 'utf8')));
+  for (const file of modules) writeFileSync(resolve(output, 'admin', file), versionModule(readFileSync(resolve(root, 'public', file), 'utf8')));
   cpSync(resolve(root, 'public/admin.js'), resolve(output, 'admin.js'));
   cpSync(resolve(root, 'templates/site.html'), resolve(output, 'admin/site-template.html'));
-  const prepare = html => html.replace('<script defer src="/admin.js"></script>', '<script type="module" src="/admin/admin-pages.mjs"></script>').replace(/(href|src)="\/(?!\/)/g, (_, attribute) => attribute + '=\"' + base);
+  const csp = "default-src 'self'; script-src 'self'; style-src 'self' data:; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com; frame-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'";
+  const prepare = html => html.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="' + csp + '">').replace('<script defer src="/admin.js"></script>', '<script type="module" src="/admin/admin-pages.mjs?v=' + stamp + '"></script>').replace('href="/admin.css"', 'href="/admin.css?v=' + stamp + '"').replace(/(href|src)="\/(?!\/)/g, (_, attribute) => attribute + '=\"' + base);
   const login = readFileSync(resolve(root, 'templates/login.html'), 'utf8').replace('<form id="login-form"', '<p class="notice">Редактор GitHub Pages. Черновики сохраняются на этом устройстве.</p><form method="post" id="login-form"');
   let editor = readFileSync(resolve(root, 'templates/admin.html'), 'utf8');
   editor = editor.replace('<div class="admin-layout">', `<section class="pages-notice"><p>Черновики сохраняются в этом браузере. Для обновления сайта отправьте изменения в GitHub или скачайте архив.</p><div class="header-actions"><button id="pages-publish" class="primary">Опубликовать в GitHub</button><button id="pages-download">Скачать обновление</button><button id="pages-check" hidden>Проверить публикацию</button></div><p id="pages-status" role="status"></p></section><div class="admin-layout">`);
-  editor = editor.replace('</body>', `<dialog class="github-dialog" id="github-dialog"><form method="dialog"><button aria-label="Закрыть публикацию">Закрыть ×</button></form><h2>Публикация в GitHub</h2><p>Будут опубликованы все подготовленные изменения сайта.</p><p>Укажите токен для репозитория landingforyou с правом Contents: Read and write. Токен используется только для этой публикации и не сохраняется.</p><p><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Создать токен GitHub ↗</a></p><form class="fields" id="github-form"><label>Токен GitHub<input name="token" type="password" autocomplete="off" required></label><button type="submit" class="primary">Отправить обновление</button><button type="button" id="github-cancel" disabled>Остановить отправку</button><p id="github-status" role="status"></p></form></dialog></body>`);
+  editor = editor.replace('</body>', readFileSync(resolve(root, 'templates/github-publish.html'), 'utf8') + '</body>');
   writeFileSync(resolve(output, 'admin/index.html'), prepare(login.replace('<button class="primary">', '<button class="primary" disabled>')));
   writeFileSync(resolve(output, 'admin/editor.html'), prepare(editor));
 }

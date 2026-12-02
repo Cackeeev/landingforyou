@@ -1,0 +1,32 @@
+<dialog class="github-dialog" id="github-dialog" aria-labelledby="github-title">
+  <form method="dialog"><button aria-label="Закрыть публикацию">Закрыть ×</button></form>
+  <h2 id="github-title">Публикация в GitHub</h2>
+  <p>Будут опубликованы все подготовленные изменения сайта. Совместимые правки из GitHub объединятся с вашим черновиком; спорные места появятся для выбора.</p>
+  <form class="fields" id="github-form" method="dialog">
+    <p id="github-vault-status" role="status"></p>
+    <div id="github-new-token" class="fields">
+      <label>Токен GitHub<input name="token" type="password" autocomplete="off" required></label>
+      <p class="hint">Нужен fine-grained токен для landingforyou с правом Contents: Read and write. Срок действия задаётся в GitHub; до его истечения один токен можно использовать многократно.</p>
+      <a href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">Управление токенами GitHub ↗</a>
+      <label class="checkbox-label"><input name="rememberToken" type="checkbox" checked>Сохранить токен зашифрованным на этом устройстве</label>
+    </div>
+    <div id="github-vault-create" class="fields">
+      <label>Отдельная парольная фраза для токена<input name="vaultPassword" type="password" minlength="16" autocomplete="new-password"></label>
+      <label>Повторите парольную фразу<input name="vaultConfirm" type="password" minlength="16" autocomplete="new-password"></label>
+      <p class="hint">От 16 символов — несколько случайных слов или пароль из менеджера паролей. Пароль входа в админку не используется. Сохранится только зашифрованный токен; фраза и ключ не сохраняются. На другом устройстве токен потребуется добавить отдельно.</p>
+    </div>
+    <div id="github-vault-unlock" class="fields" hidden>
+      <label>Парольная фраза сохранённого токена<input name="vaultUnlock" type="password" autocomplete="off"></label>
+      <button type="button" id="github-unlock-token">Разблокировать токен</button>
+    </div>
+    <div class="header-actions">
+      <button type="button" id="github-replace-token" hidden>Заменить токен</button>
+      <button type="button" id="github-lock-token" hidden>Заблокировать</button>
+      <button type="button" id="github-forget-token" hidden>Удалить сохранённый токен</button>
+    </div>
+    <div id="github-conflicts" class="fields" hidden></div>
+    <button type="submit" class="primary">Отправить обновление</button>
+    <button type="button" id="github-cancel" disabled>Остановить отправку</button>
+    <p id="github-status" role="status"></p>
+  </form>
+</dialog>
