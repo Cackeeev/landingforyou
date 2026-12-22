@@ -54,28 +54,6 @@
       "technologies": "HTML, CSS",
       "image": "/assets/baltic-logo.png",
       "url": ""
-    },
-    {
-      "gallery": [
-        {
-          "image": "/assets/image-3938f402-bddc-4971-8792-78225f328adb.jpg",
-          "alt": ""
-        }
-      ],
-      "linkLabel": "Открыть проект",
-      "cardTheme": "dark",
-      "cardColor": "#d8eddf",
-      "cardText": "#173d37",
-      "backgroundImage": "",
-      "id": "ae1a0d76-3d96-407d-b086-6201a52e59a4",
-      "status": "published",
-      "title": "Стим для Гейба",
-      "category": "Он реально сам попросил ему стим сделать",
-      "description": "Гои прогреты, ножи теперь можно крафтить, экономика скинов кс пошатнулась, но еще стоит",
-      "task": "Создание уникальной платформы для покупки скинов для кс",
-      "technologies": "PHP",
-      "image": "/assets/image-f5634bb0-1ff0-4127-a1e5-f0258d582854.jpg",
-      "url": "https://store.steampowered.com/?l=russian"
     }
   ],
   "services": [
